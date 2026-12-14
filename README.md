@@ -25,6 +25,9 @@ A real-time multiplayer drawing and guessing game. Friends join private rooms us
 ### 📱 [Phone Controller](https://virtual-controller-u4sh.onrender.com)
 Turns your phone into a game controller for your laptop, with layouts for GTA Vice City, Minecraft and car games. It pairs using a code, and a small Python program on the laptop turns phone touches into keyboard and mouse input.
 
+### 📷 [Pixora](https://pixora-app-henna.vercel.app/)
+An Android camera app with manual controls, composition tools and on-device subject detection.
+
 ## 📁 Folder Structure
 
 ```text
