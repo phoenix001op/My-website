@@ -33,6 +33,7 @@ An Android camera app with manual controls, composition tools and on-device subj
 1. Press on the snow at the bottom to scoop a small snowball.
 2. Keep holding and roll it left and right along the snow to make it bigger.
 3. Lift it and drop it on another ball. Put the biggest at the bottom; three balls make a big snowman, and a fourth brings it down.
+4. With a mouse, hold the right button on the snow and move to dig it away with a shovel. Falling snow slowly fills the gap.
 
 On the home page, pictures, links and text cannot be dragged or highlighted, so only the snow moves.
 

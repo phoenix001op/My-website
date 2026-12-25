@@ -1,6 +1,7 @@
 /* Snow along the bottom of the screen: it falls and piles up. Scoop a small
    snowball, roll it along the snow to make it grow, then stack the balls.
    Two make a small snowman, three a big one, and a fourth brings it down.
+   Holding the right mouse button on the snow digs it away with a shovel.
    To remove it, delete this file's script line from index.html. */
 (() => {
   const H = 400, STEP = 10, BASE = 54, DEEPEST = 82;
@@ -22,11 +23,11 @@
   const c = cv.getContext('2d');
 
   let W = 0, stacks = [], falling = [], wobbling = [], chunks = [], bits = [], held = null, last = 0;
-  let heap = [], flakes = [];
+  let heap = [], flakes = [], shovel = null;
   const rand = (a, b) => a + Math.random() * (b - a);
 
   // height of the snow surface at x, measured from the top of the canvas
-  const ground = x => H - (heap[Math.max(0, Math.min(heap.length - 1, Math.round(x / STEP)))] || BASE);
+  const ground = x => H - (heap[Math.max(0, Math.min(heap.length - 1, Math.round(x / STEP)))] ?? BASE);
   // biggest a ball can get; smaller on narrow screens
   const biggest = () => Math.max(30, Math.min(52, W * 0.11));
   const clampX = (x, r) => Math.max(r + 26, Math.min(W - r - 26, x));
@@ -119,15 +120,17 @@
       const base = held.rolling ? ground(x) : held.y + lift(held.balls, 0);
       figure(x, base, held.balls, size);
     }
+    if (shovel) drawShovel(shovel);
     for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); dot(b.x, b.y, b.r, '#fff'); }
     c.globalAlpha = 1;
   }
 
-  function addSnow(x, amount) {
+  // snowfall and rolling never take a patch below `floor`; the shovel can
+  function addSnow(x, amount, floor = 38) {
     const i = Math.round(x / STEP);
     for (let k = -2; k <= 2; k++) {
       const j = i + k;
-      if (j >= 0 && j < heap.length) heap[j] = Math.max(38, Math.min(DEEPEST, heap[j] + amount * (3 - Math.abs(k)) / 3));
+      if (j >= 0 && j < heap.length) heap[j] = Math.max(Math.min(heap[j], floor), Math.min(DEEPEST, heap[j] + amount * (3 - Math.abs(k)) / 3));
     }
   }
 
@@ -174,6 +177,26 @@
       chunks.push({ x: w.x, y, r: b.r, vx: (i % 2 ? 1 : -1) * rand(50, 160), vy: rand(-260, -60) });
       spray(w.x, y, 14, 150);
     });
+  }
+
+  function drawShovel({ x, y }) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(0.6);
+    c.lineCap = 'round';
+    c.strokeStyle = '#a9743f'; c.lineWidth = 6;
+    c.beginPath(); c.moveTo(0, -12); c.lineTo(0, -62); c.moveTo(-9, -62); c.lineTo(9, -62); c.stroke();
+    c.fillStyle = '#c9303c';
+    c.beginPath(); c.roundRect(-15, -16, 30, 32, [4, 4, 12, 12]); c.fill();
+    c.restore();
+  }
+
+  // take away the snow under the shovel and throw it in the air
+  function dig(x, y) {
+    shovel.x = x; shovel.y = y;
+    if (y < H - DEEPEST - 30 || ground(x) >= H - 1) return;   // above the snow, or already bare
+    addSnow(x, -18, 0);
+    spray(x, ground(x), 6, 110);
   }
 
   function update(dt) {
@@ -242,7 +265,7 @@
     if (!held.rolling) return;
     const rolled = Math.min(Math.abs(dx), 60);
     b.spin += Math.sign(dx) * rolled / b.r;
-    if (b.r >= biggest()) return;
+    if (b.r >= biggest() || H - ground(x) < 8) return;
     b.r = Math.min(biggest(), b.r + rolled * GROWTH);
     addSnow(x, -rolled * 0.02);            // the ball picks snow up, leaving a track
     if (rolled > 2 && Math.random() < 0.3) spray(x, ground(x), 2, 50);
@@ -251,7 +274,16 @@
   // The canvas lets clicks through, so listen on the page and take only
   // the presses that land on a snowball or on the snow itself.
   addEventListener('pointerdown', e => {
-    if (held || e.button > 0 || e.target.closest('a, button, input')) return;
+    if (held || shovel || e.target.closest('a, button, input')) return;
+    if (e.button === 2) {                  // right button: shovel
+      const at = pos(e);
+      if (at.y < H - DEEPEST - 30) return;
+      shovel = { id: e.pointerId };
+      dig(at.x, at.y);
+      document.body.style.cursor = 'none';
+      return;
+    }
+    if (e.button > 0) return;
     const p = pos(e);
     for (const s of stacks) {
       for (let i = s.balls.length - 1; i >= 0; i--) {
@@ -262,7 +294,7 @@
       }
       if (held) break;
     }
-    if (!held && p.y > ground(p.x) - 12) {
+    if (!held && p.y > ground(p.x) - 12 && H - ground(p.x) >= 8) {
       held = { balls: [{ r: START, spin: 0 }], grow: 0 };
       spray(p.x, ground(p.x), 22, 130);
       addSnow(p.x, -6);                    // scooping leaves a dip
@@ -276,8 +308,18 @@
   });
   addEventListener('pointermove', e => {
     if (held && e.pointerId === held.id) move(pos(e));
+    if (shovel && e.pointerId === shovel.id) {
+      if (!(e.buttons & 2)) return putAway();
+      const p = pos(e);
+      dig(p.x, p.y);
+    }
   });
+  function putAway() {
+    shovel = null;
+    document.body.style.cursor = '';
+  }
   function drop(e) {
+    if (shovel && e.pointerId === shovel.id) return putAway();
     if (!held || e.pointerId !== held.id) return;
     const x = clampX(held.x, held.balls[0].r);
     if (held.rolling) settle(x, held.balls);
@@ -287,6 +329,11 @@
   }
   addEventListener('pointerup', drop);
   addEventListener('pointercancel', drop);
+  addEventListener('blur', putAway);
+  // no right-click menu over the snow; it still opens on the rest of the page
+  addEventListener('contextmenu', e => {
+    if (!e.target.closest('a, button, input') && pos(e).y >= H - DEEPEST - 30) e.preventDefault();
+  });
   // stop the page scrolling on phones while snow is being dragged
   for (const type of ['touchstart', 'touchmove']) {
     addEventListener(type, e => { if (held) e.preventDefault(); }, { passive: false });
@@ -297,7 +344,7 @@
     W = cv.clientWidth;
     cv.width = W * d; cv.height = H * d;
     c.setTransform(d, 0, 0, d, 0, 0);
-    heap = Array.from({ length: Math.ceil(W / STEP) + 1 }, (_, i) => heap[i] || BASE + 4 * Math.sin(i / 5));
+    heap = Array.from({ length: Math.ceil(W / STEP) + 1 }, (_, i) => heap[i] ?? BASE + 4 * Math.sin(i / 5));
     flakes = Array.from({ length: Math.min(70, Math.round(W / 14)) }, () =>
       ({ x: rand(0, W), y: rand(0, H - DEEPEST), r: rand(1, 3), p: rand(0, 6.3) }));
     for (const s of stacks) s.x = clampX(s.x, s.balls[0].r);
