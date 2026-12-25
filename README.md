@@ -30,9 +30,11 @@ An Android camera app with manual controls, composition tools and on-device subj
 
 ## ⛄ Build a Snowman (home page)
 
-1. Press on the snow at the bottom to scoop a small snowball.
+1. Press on the snow at the bottom to scoop a small snowball (the message on the snow says what to do next).
 2. Keep holding and roll it left and right along the snow to make it bigger.
 3. Lift it and drop it on another ball. Put the biggest at the bottom; three balls make a big snowman, and a fourth brings it down.
+
+On the home page, pictures, links and text cannot be dragged or highlighted, so only the snow moves.
 
 The code is in `assets/js/snowman.js`. Snowmen are not saved after the page is reloaded.
 
