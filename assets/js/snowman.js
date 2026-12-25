@@ -20,7 +20,6 @@
   cv.style.cssText = `display:block;width:100%;height:${H}px;touch-action:none;cursor:grab;user-select:none`;
   box.append(tip, cv);
   footer.after(box);
-  footer.style.paddingBottom = '15px';   // the snow below gives the space now
   const c = cv.getContext('2d');
 
   let W = 0, stacks = [], falling = [], bits = [], held = null, running = false, last = 0;

@@ -6,7 +6,7 @@ body { background: transparent; }
 .winter-video { object-fit: cover; z-index: -2; }
 .winter-front { z-index: 10; }
 
-header { position: relative; background: rgba(6, 18, 38, 0.72); border-bottom: 0; padding-bottom: 28px; margin-bottom: 14px; }
+header { position: relative; background: rgba(6, 18, 38, 0.72); padding-top: 36px; border-bottom: 0; padding-bottom: 28px; margin-bottom: 14px; }
 header h1 { color: #e8f6ff; text-shadow: 0 0 12px rgba(110, 220, 255, 0.65); }
 nav a { color: #e8f6ff; }
 nav a:hover, nav a:focus-visible, nav a.active { color: #ff8a8a; }
@@ -35,6 +35,7 @@ nav a:hover, nav a:focus-visible, nav a.active { color: #ff8a8a; }
 .contact a:hover, .contact a:focus-visible { background: #c9303c; color: #fff; }
 a:focus-visible, .btn:focus-visible { outline: 3px solid #ffd45c; outline-offset: 3px; }
 
-footer { background: rgba(6, 18, 38, 0.3); border-top: 1px solid rgba(190, 225, 255, 0.35); padding-bottom: 100px; }
+/* copyright line: small, top left, no divider */
+footer { position: absolute; top: 6px; left: 10px; z-index: 11; margin: 0; padding: 0; background: none; border: 0; font-size: 0.7rem; text-shadow: 0 1px 3px #000; }
 
 .winter-credit { position: fixed; left: 12px; bottom: 32px; z-index: 20; font-size: 0.75rem; color: #fff; text-shadow: 0 1px 3px #000; }
