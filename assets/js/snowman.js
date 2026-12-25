@@ -6,16 +6,7 @@
   const H = 400, STEP = 10, BASE = 54, DEEPEST = 82;
   const START = 10;          // radius of a freshly scooped ball
   const GROWTH = 0.05;       // radius gained per pixel rolled
-  const HINT = 'Press the snow to pick a snowball ⛄';
 
-  const tip = document.createElement('p');
-  tip.textContent = HINT;
-  // the message sits on the snow, always on screen; presses pass through it
-  tip.setAttribute('role', 'status');
-  tip.style.cssText = 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:11;' +
-    'width:max-content;max-width:calc(100% - 24px);margin:0;padding:6px 16px;border-radius:20px;' +
-    'background:rgba(6,18,38,0.88);color:#fff;font-size:0.9rem;text-align:center;pointer-events:none';
-  document.body.append(tip);
   document.body.style.paddingBottom = '100px';   // lets the page scroll clear of the snow
 
   // only the snow can be dragged: no dragging pictures or links, no highlighting text
@@ -151,10 +142,6 @@
     return clampX(x, r);
   }
 
-  function announce(n) {
-    tip.textContent = n === 3 ? 'Big snowman! ⛄' : n === 2 ? 'Small snowman! One more makes it big' : 'Stack 3 balls, biggest at the bottom';
-  }
-
   // put balls down on the ground, beside whatever is already there
   function settle(x, balls) {
     const at = freeSpot(x, balls[0].r);
@@ -166,12 +153,10 @@
     const s = stackAt(g.x);
     if (!s) {
       settle(g.x, g.balls);
-      announce(g.balls.length);
       return;
     }
     if (g.balls[0].r > s.balls[s.balls.length - 1].r * 1.12) {   // too big to sit on top
       settle(g.x, g.balls);
-      tip.textContent = 'Too big for the top. Put the biggest ball at the bottom';
       return;
     }
     s.balls.push(...g.balls);
@@ -180,9 +165,6 @@
     if (s.balls.length > 3) {              // too tall: wobble, then break
       stacks.splice(stacks.indexOf(s), 1);
       wobbling.push({ x: s.x, t: 0, balls: s.balls });
-      tip.textContent = HINT;
-    } else {
-      announce(s.balls.length);
     }
   }
 
@@ -287,7 +269,6 @@
     }
     if (!held) return;
     e.preventDefault();
-    tip.textContent = 'Roll it to make it bigger, lift it to stack';
     stacks = stacks.filter(s => s.balls.length);
     Object.assign(held, { id: e.pointerId, x: p.x, y: p.y });
     move(p);
@@ -299,10 +280,7 @@
   function drop(e) {
     if (!held || e.pointerId !== held.id) return;
     const x = clampX(held.x, held.balls[0].r);
-    if (held.rolling) {
-      settle(x, held.balls);
-      announce(held.balls.length);
-    }
+    if (held.rolling) settle(x, held.balls);
     else falling.push({ x, y: Math.min(held.y + lift(held.balls, 0), ground(x)), vy: 0, balls: held.balls });
     held = null;
     document.body.style.cursor = '';
