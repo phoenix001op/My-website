@@ -1,10 +1,12 @@
-/* Snow along the bottom of the screen: it falls, piles up, and can be
-   dragged to build snowmen. Two balls make a small snowman, three a big
-   one, and a fourth brings it down.
+/* Snow along the bottom of the screen: it falls and piles up. Scoop a small
+   snowball, roll it along the snow to make it grow, then stack the balls.
+   Two make a small snowman, three a big one, and a fourth brings it down.
    To remove it, delete this file's script line from index.html. */
 (() => {
-  const H = 260, STEP = 10, BASE = 54, DEEPEST = 82;
-  const HINT = 'Drag the snow to build a snowman ⛄';
+  const H = 400, STEP = 10, BASE = 54, DEEPEST = 82;
+  const START = 10;          // radius of a freshly scooped ball
+  const GROWTH = 0.05;       // radius gained per pixel rolled
+  const HINT = 'Scoop some snow, roll it to make it bigger, then stack 3 balls ⛄';
 
   const tip = document.createElement('p');
   tip.textContent = HINT;
@@ -14,7 +16,7 @@
 
   const cv = document.createElement('canvas');
   cv.setAttribute('role', 'img');
-  cv.setAttribute('aria-label', 'Snow you can drag to build snowmen');
+  cv.setAttribute('aria-label', 'Snow you can scoop, roll and stack to build snowmen');
   cv.style.cssText = `position:fixed;left:0;bottom:0;width:100%;height:${H}px;z-index:9;pointer-events:none`;
   document.body.append(cv);
   const c = cv.getContext('2d');
@@ -25,53 +27,67 @@
 
   // height of the snow surface at x, measured from the top of the canvas
   const ground = x => H - (heap[Math.max(0, Math.min(heap.length - 1, Math.round(x / STEP)))] || BASE);
-  const clampX = x => Math.max(50, Math.min(W - 50, x));
-
-  // ball sizes (bottom first) depend on how tall the snowman is
-  const sizes = n => n >= 3 ? [36, 27, 19] : n === 2 ? [24, 17] : [20];
-  // centre of ball i, measured up from the ground
-  const lift = (r, i) => { let y = r[0] * 0.8; for (let k = 1; k <= i; k++) y += (r[k - 1] + r[k]) * 0.78; return y; };
+  // biggest a ball can get; smaller on narrow screens
+  const biggest = () => Math.max(30, Math.min(52, W * 0.11));
+  const clampX = (x, r) => Math.max(r + 26, Math.min(W - r - 26, x));
+  // centre of ball i (bottom first), measured up from the ground
+  const lift = (balls, i) => {
+    let y = balls[0].r * 0.85;
+    for (let k = 1; k <= i; k++) y += (balls[k - 1].r + balls[k].r) * 0.78;
+    return y;
+  };
 
   function dot(x, y, r, color) { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); }
-  function ball(x, y, r) {
+  function ball(x, y, r, spin) {
     const g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
     g.addColorStop(0, '#fff');
     g.addColorStop(1, '#bcd5ee');
     dot(x, y, r, g);
+    if (spin === undefined) return;
+    // lumps that turn with the ball, so you can see it rolling
+    for (let k = 0; k < 5; k++) {
+      const a = spin + k * 2.4, d = r * (0.3 + 0.12 * k);
+      dot(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.09, 'rgba(150,185,220,0.45)');
+    }
   }
 
-  // a snowman of n balls standing with its base line at (x, base)
-  function figure(x, base, n, scale = 1, tilt = 0) {
-    const r = sizes(n);
+  // a stack of balls standing with its base line at (x, base)
+  function figure(x, base, balls, scale = 1, tilt = 0) {
+    const n = balls.length;
     c.save();
     c.translate(x, base);
     c.rotate(tilt);
     c.scale(scale, scale);
     for (let i = 0; i < n; i++) {
-      const y = -lift(r, i), s = r[i];
-      ball(0, y, s);
+      const y = -lift(balls, i), s = balls[i].r;
+      ball(0, y, s, n === 1 ? balls[i].spin : undefined);
       if (n > 1 && i === n - 2) {          // arms and buttons
-        c.strokeStyle = '#7a5230'; c.lineWidth = 3; c.lineCap = 'round';
+        c.strokeStyle = '#7a5230'; c.lineWidth = Math.max(3, s * 0.11); c.lineCap = 'round';
         c.beginPath();
         for (const d of [-1, 1]) {
-          c.moveTo(d * s * 0.9, y); c.lineTo(d * (s + 22), y - 14);
-          c.moveTo(d * (s + 13), y - 8); c.lineTo(d * (s + 17), y - 1);
+          c.moveTo(d * s * 0.9, y); c.lineTo(d * s * 1.8, y - s * 0.55);
+          c.moveTo(d * s * 1.45, y - s * 0.34); c.lineTo(d * s * 1.65, y - s * 0.08);
         }
         c.stroke();
-        dot(0, y - 3, 2.4, '#1d2a3a'); dot(0, y + 8, 2.4, '#1d2a3a');
+        for (const k of [-0.35, 0, 0.35]) dot(0, y + k * s, Math.max(2, s * 0.09), '#1d2a3a');
       }
-      if (n > 1 && i === n - 1) {          // face
-        dot(-s * 0.3, y - s * 0.25, 2.2, '#1d2a3a'); dot(s * 0.3, y - s * 0.25, 2.2, '#1d2a3a');
-        c.fillStyle = '#ff8c2e';
-        c.beginPath(); c.moveTo(0, y - 1); c.lineTo(s + 1, y + 3); c.lineTo(0, y + 5); c.fill();
-        if (n === 3) {                     // the big one gets a scarf and hat
-          c.fillStyle = '#c9303c';
-          c.fillRect(-s * 0.8, y + s * 0.75, s * 1.6, 6);
-          c.fillRect(s * 0.25, y + s * 0.75, 6, 18);
-          c.fillStyle = '#16202e';
-          c.fillRect(-s * 0.95, y - s * 0.9, s * 1.9, 4);
-          c.fillRect(-s * 0.6, y - s * 1.75, s * 1.2, s * 0.9);
-        }
+    }
+    if (n > 1) {                           // face, drawn last so nothing covers it
+      const s = balls[n - 1].r, y = -lift(balls, n - 1);
+      const eye = Math.max(2, s * 0.11);
+      dot(-s * 0.32, y - s * 0.22, eye, '#1d2a3a'); dot(s * 0.32, y - s * 0.22, eye, '#1d2a3a');
+      c.fillStyle = '#ff8c2e';
+      c.beginPath(); c.moveTo(0, y - s * 0.05); c.lineTo(s * 1.05, y + s * 0.16); c.lineTo(0, y + s * 0.26); c.fill();
+      for (const k of [-2, -1, 0, 1, 2]) dot(k * s * 0.17, y + s * (0.55 - 0.035 * k * k), eye * 0.55, '#1d2a3a');
+      if (n === 3) {                       // the big one gets a scarf and hat
+        c.fillStyle = '#e8622c';
+        c.beginPath(); c.roundRect(-s * 0.85, y + s * 0.7, s * 1.7, s * 0.36, s * 0.18); c.fill();
+        c.beginPath(); c.roundRect(s * 0.2, y + s * 0.85, s * 0.36, s * 1.05, s * 0.12); c.fill();
+        c.fillStyle = '#16202e';
+        c.fillRect(-s * 0.95, y - s * 0.92, s * 1.9, s * 0.18);
+        c.fillRect(-s * 0.6, y - s * 1.7, s * 1.2, s * 0.8);
+        c.fillStyle = '#c9303c';
+        c.fillRect(-s * 0.6, y - s * 1.08, s * 1.2, s * 0.16);
       }
     }
     c.restore();
@@ -92,14 +108,16 @@
     heap.forEach((h, i) => c.lineTo(i * STEP, H - h));
     c.lineTo(W, H);
     c.fill();
-    for (const s of stacks) figure(s.x, ground(s.x), s.n, 1 + 0.18 * Math.sin(s.pop * Math.PI));
-    for (const g of falling) figure(g.x, g.y, g.n);
-    for (const w of wobbling) figure(w.x, ground(w.x), 3, 1, Math.sin(w.t * 34) * w.t * 0.35);
+    for (const s of stacks) figure(s.x, ground(s.x), s.balls, 1 + 0.18 * Math.sin(s.pop * Math.PI));
+    for (const g of falling) figure(g.x, g.y, g.balls);
+    for (const w of wobbling) figure(w.x, ground(w.x), w.balls.slice(0, 3), 1, Math.sin(w.t * 34) * w.t * 0.35);
     for (const k of chunks) ball(k.x, k.y, k.r);
     if (held) {
       // a scooped ball grows out of the snow
       const size = 0.25 + 0.75 * held.grow;
-      figure(held.x, held.y + lift(sizes(held.n), 0), held.n, size);
+      const x = held.rolling ? clampX(held.x, held.balls[0].r) : held.x;
+      const base = held.rolling ? ground(x) : held.y + lift(held.balls, 0);
+      figure(x, base, held.balls, size);
     }
     for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 2); dot(b.x, b.y, b.r, '#fff'); }
     c.globalAlpha = 1;
@@ -113,30 +131,58 @@
     }
   }
 
-  const stackAt = x => stacks.find(s => Math.abs(s.x - x) < 44);
+  const stackAt = x => stacks.find(s => Math.abs(s.x - x) < Math.max(30, s.balls[0].r * 0.95));
+
+  // the closest spot to x where a ball of radius r does not overlap another
+  function freeSpot(x, r) {
+    const clear = at => stacks.every(s => Math.abs(s.x - at) >= (s.balls[0].r + r) * 0.95);
+    for (let off = 0; off < W; off += 6) {
+      for (const at of [clampX(x - off, r), clampX(x + off, r)]) if (clear(at)) return at;
+    }
+    return clampX(x, r);
+  }
+
+  function announce(n) {
+    tip.textContent = n === 3 ? 'Big snowman! ⛄' : n === 2 ? 'Small snowman! One more makes it big' : HINT;
+  }
+
+  // put balls down on the ground, beside whatever is already there
+  function settle(x, balls) {
+    const at = freeSpot(x, balls[0].r);
+    stacks.push({ x: at, balls, pop: 1 });
+    spray(at, ground(at), 10, 90);
+  }
 
   function land(g) {
-    let s = stackAt(g.x);
-    if (!s) stacks.push(s = { x: g.x, n: 0, pop: 0 });
-    s.n += g.n;
+    const s = stackAt(g.x);
+    if (!s) {
+      settle(g.x, g.balls);
+      announce(g.balls.length);
+      return;
+    }
+    if (g.balls[0].r > s.balls[s.balls.length - 1].r * 1.12) {   // too big to sit on top
+      settle(g.x, g.balls);
+      tip.textContent = 'Too big for the top. Put the biggest ball at the bottom';
+      return;
+    }
+    s.balls.push(...g.balls);
     s.pop = 1;
     spray(s.x, ground(s.x), 10, 90);
-    if (s.n > 3) {                         // too tall: wobble, then break
+    if (s.balls.length > 3) {              // too tall: wobble, then break
       stacks.splice(stacks.indexOf(s), 1);
-      wobbling.push({ x: s.x, t: 0, n: s.n });
+      wobbling.push({ x: s.x, t: 0, balls: s.balls });
       tip.textContent = HINT;
     } else {
-      tip.textContent = s.n === 3 ? 'Big snowman! ⛄' : s.n === 2 ? 'Small snowman! One more makes it big' : HINT;
+      announce(s.balls.length);
     }
   }
 
   function collapse(w) {
-    const r = sizes(3);
-    for (let i = 0; i < Math.min(w.n, 6); i++) {
-      const s = r[Math.min(i, 2)], y = ground(w.x) - lift(r, Math.min(i, 2)) - Math.max(0, i - 2) * 30;
-      chunks.push({ x: w.x, y, r: s, vx: (i % 2 ? 1 : -1) * rand(50, 160), vy: rand(-260, -60) });
+    w.balls.forEach((b, i) => {
+      const y = ground(w.x) - lift(w.balls, i);
+      chunks.push({ x: w.x, y, r: b.r, vx: (i % 2 ? 1 : -1) * rand(50, 160), vy: rand(-260, -60) });
       spray(w.x, y, 14, 150);
-    }
+    });
   }
 
   function update(dt) {
@@ -153,7 +199,11 @@
       g.vy += 1400 * dt;
       g.y += g.vy * dt;
       const under = stackAt(g.x);
-      const top = under ? lift(sizes(under.n), under.n - 1) + sizes(under.n)[under.n - 1] * 0.6 : 0;
+      let top = 0;                         // height the falling balls come to rest at
+      if (under && g.balls[0].r <= under.balls[under.balls.length - 1].r * 1.12) {
+        const u = under.balls, i = u.length - 1;
+        top = lift(u, i) + (u[i].r + g.balls[0].r) * 0.78 - lift(g.balls, 0);
+      }
       if (g.y < ground(g.x) - top) return true;
       land(g);
       return false;
@@ -191,42 +241,56 @@
 
   const pos = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
 
+  // a single ball that reaches the snow rolls along it, and grows as it goes
+  function move(p) {
+    const dx = p.x - held.x;
+    held.x = p.x; held.y = p.y;
+    const b = held.balls[0];
+    const x = clampX(p.x, b.r);
+    held.rolling = held.balls.length === 1 && p.y > ground(x) - b.r * 1.7 - 14;
+    if (!held.rolling) return;
+    const rolled = Math.min(Math.abs(dx), 60);
+    b.spin += Math.sign(dx) * rolled / b.r;
+    if (b.r >= biggest()) return;
+    b.r = Math.min(biggest(), b.r + rolled * GROWTH);
+    addSnow(x, -rolled * 0.02);            // the ball picks snow up, leaving a track
+    if (rolled > 2 && Math.random() < 0.3) spray(x, ground(x), 2, 50);
+  }
+
   // The canvas lets clicks through, so listen on the page and take only
   // the presses that land on a snowball or on the snow itself.
   addEventListener('pointerdown', e => {
     if (held || e.button > 0 || e.target.closest('a, button, input')) return;
     const p = pos(e);
     for (const s of stacks) {
-      const r = sizes(s.n);
-      for (let i = s.n - 1; i >= 0; i--) {
-        if (Math.hypot(p.x - s.x, p.y - (ground(s.x) - lift(r, i))) <= r[i] + 4) {
-          held = { n: s.n - i, grow: 1 };  // take this ball and all above it
-          s.n = i;
+      for (let i = s.balls.length - 1; i >= 0; i--) {
+        if (Math.hypot(p.x - s.x, p.y - (ground(s.x) - lift(s.balls, i))) <= s.balls[i].r + 6) {
+          held = { balls: s.balls.splice(i), grow: 1 };   // this ball and all above it
           break;
         }
       }
       if (held) break;
     }
     if (!held && p.y > ground(p.x) - 12) {
-      held = { n: 1, grow: 0 };
+      held = { balls: [{ r: START, spin: 0 }], grow: 0 };
       spray(p.x, ground(p.x), 22, 130);
-      addSnow(p.x, -10);                   // scooping leaves a dip
+      addSnow(p.x, -6);                    // scooping leaves a dip
     }
     if (!held) return;
     e.preventDefault();
-    stacks = stacks.filter(s => s.n > 0);
+    stacks = stacks.filter(s => s.balls.length);
     Object.assign(held, { id: e.pointerId, x: p.x, y: p.y });
+    move(p);
     document.body.style.cursor = 'grabbing';
   });
   addEventListener('pointermove', e => {
-    if (!held || e.pointerId !== held.id) return;
-    const p = pos(e);
-    held.x = p.x; held.y = p.y;
+    if (held && e.pointerId === held.id) move(pos(e));
   });
   function drop(e) {
     if (!held || e.pointerId !== held.id) return;
-    const x = clampX(held.x);
-    falling.push({ x, y: Math.min(held.y + lift(sizes(held.n), 0), ground(x)), vy: 0, n: held.n });
+    const x = clampX(held.x, held.balls[0].r);
+    if (held.rolling) settle(x, held.balls);
+    else falling.push({ x, y: Math.min(held.y + lift(held.balls, 0), ground(x)), vy: 0, balls: held.balls });
     held = null;
     document.body.style.cursor = '';
   }
@@ -245,7 +309,7 @@
     heap = Array.from({ length: Math.ceil(W / STEP) + 1 }, (_, i) => heap[i] || BASE + 4 * Math.sin(i / 5));
     flakes = Array.from({ length: Math.min(70, Math.round(W / 14)) }, () =>
       ({ x: rand(0, W), y: rand(0, H - DEEPEST), r: rand(1, 3), p: rand(0, 6.3) }));
-    for (const s of stacks) s.x = clampX(s.x);
+    for (const s of stacks) s.x = clampX(s.x, s.balls[0].r);
   }).observe(cv);
   requestAnimationFrame(frame);
 })();
