@@ -179,15 +179,43 @@
     });
   }
 
-  function drawShovel({ x, y }) {
+  const CYCLE = 0.55;        // seconds for one push, lift and throw
+
+  // a garden shovel: the tip of the blade follows the pointer
+  function drawShovel({ x, y, t }) {
+    const u = (t % CYCLE) / CYCLE;
+    const push = u < 0.4 ? Math.sin(u / 0.4 * Math.PI / 2) : Math.max(0, 1 - (u - 0.4) / 0.25);
+    const fling = u > 0.55 ? Math.sin((u - 0.55) / 0.45 * Math.PI) : 0;
+    const metal = c.createLinearGradient(-15, 0, 15, 0);
+    metal.addColorStop(0, '#59636e');
+    metal.addColorStop(0.45, '#e3e9ef');
+    metal.addColorStop(1, '#6d7782');
+    const wood = c.createLinearGradient(-4, 0, 4, 0);
+    wood.addColorStop(0, '#7a4a21');
+    wood.addColorStop(0.5, '#d29a5b');
+    wood.addColorStop(1, '#8a5628');
+
     c.save();
-    c.translate(x, y);
-    c.rotate(0.6);
-    c.lineCap = 'round';
-    c.strokeStyle = '#a9743f'; c.lineWidth = 6;
-    c.beginPath(); c.moveTo(0, -12); c.lineTo(0, -62); c.moveTo(-9, -62); c.lineTo(9, -62); c.stroke();
-    c.fillStyle = '#c9303c';
-    c.beginPath(); c.roundRect(-15, -16, 30, 32, [4, 4, 12, 12]); c.fill();
+    c.translate(x - push * 5 - fling * 6, y + push * 10 - fling * 26);
+    c.rotate(0.65 - push * 0.3 + fling * 0.8);
+    c.lineCap = c.lineJoin = 'round';
+    c.fillStyle = wood;                            // shaft
+    c.fillRect(-3.5, -90, 7, 56);
+    c.strokeStyle = '#2b323b'; c.lineWidth = 5;    // D-shaped grip
+    c.beginPath(); c.moveTo(0, -86); c.lineTo(-10, -100); c.lineTo(10, -100); c.closePath(); c.stroke();
+    c.fillStyle = metal;                           // neck and blade
+    c.fillRect(-5, -42, 10, 14);
+    c.beginPath();
+    c.moveTo(-15, -30); c.lineTo(15, -30); c.lineTo(14, -10);
+    c.quadraticCurveTo(10, 1, 0, 6);
+    c.quadraticCurveTo(-10, 1, -14, -10);
+    c.closePath(); c.fill();
+    c.strokeStyle = '#3d4650'; c.lineWidth = 1.5; c.stroke();
+    c.beginPath(); c.moveTo(0, -30); c.lineTo(0, -8); c.stroke();
+    dot(0, -36, 1.8, '#3d4650');
+    if (u > 0.4 && u < 0.75) {                     // snow riding on the blade
+      for (const [a, b, r] of [[-7, -12, 7], [5, -14, 8], [0, -5, 6]]) ball(a, b, r);
+    }
     c.restore();
   }
 
@@ -200,6 +228,13 @@
   }
 
   function update(dt) {
+    if (shovel) {                          // keeps digging while the button is held
+      const before = shovel.t % CYCLE;
+      shovel.t += dt;
+      const now = shovel.t % CYCLE;
+      if (before < CYCLE * 0.4 && now >= CYCLE * 0.4) dig(shovel.x, shovel.y);
+      if (before < CYCLE * 0.75 && now >= CYCLE * 0.75) spray(shovel.x - 20, shovel.y - 40, 10, 130);
+    }
     for (const f of flakes) {
       f.y += (30 + f.r * 16) * dt;
       f.x += Math.sin(f.y / 25 + f.p) * 14 * dt;
@@ -278,7 +313,7 @@
     if (e.button === 2) {                  // right button: shovel
       const at = pos(e);
       if (at.y < H - DEEPEST - 30) return;
-      shovel = { id: e.pointerId };
+      shovel = { id: e.pointerId, t: 0 };
       dig(at.x, at.y);
       document.body.style.cursor = 'none';
       return;
