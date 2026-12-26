@@ -223,8 +223,8 @@
   function dig(x, y) {
     shovel.x = x; shovel.y = y;
     if (y < H - DEEPEST - 30 || ground(x) >= H - 1) return;   // above the snow, or already bare
-    addSnow(x, -18, 0);
-    spray(x, ground(x), 6, 110);
+    addSnow(x, -7, 0);
+    spray(x, ground(x), 4, 90);
   }
 
   function update(dt) {
@@ -345,8 +345,7 @@
     if (held && e.pointerId === held.id) move(pos(e));
     if (shovel && e.pointerId === shovel.id) {
       if (!(e.buttons & 2)) return putAway();
-      const p = pos(e);
-      dig(p.x, p.y);
+      Object.assign(shovel, pos(e));
     }
   });
   function putAway() {
